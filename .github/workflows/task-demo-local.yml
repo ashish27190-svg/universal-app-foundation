@@ -1,0 +1,35 @@
+name: Task Desk Local Reuse Proof
+
+on:
+  pull_request:
+    paths:
+      - 'apps/task-demo/**'
+      - 'packages/**'
+      - 'pnpm-lock.yaml'
+      - '.github/workflows/task-demo-local.yml'
+permissions:
+  contents: read
+jobs:
+  local-reuse:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - run: corepack enable && corepack prepare pnpm@10.15.1 --activate
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec turbo build --filter=@uaf/task-demo
+      - run: pnpm --filter @uaf/task-demo test
+      - run: pnpm --filter @uaf/task-demo exec playwright install --with-deps chromium
+      - name: Run local-only browser lifecycle
+        run: |
+          pnpm --filter @uaf/task-demo exec vite preview --host 127.0.0.1 --port 4180 --strictPort >/tmp/uaf-task-preview.log 2>&1 &
+          for attempt in $(seq 1 30); do
+            if curl --fail --silent --output /dev/null http://127.0.0.1:4180/; then break; fi
+            sleep 1
+          done
+          curl --fail --silent --output /dev/null http://127.0.0.1:4180/
+          pnpm --filter @uaf/task-demo test:browser

@@ -1,0 +1,6 @@
+body { margin: 0; font-family: system-ui, sans-serif; background: #f4f6fa; color: #1e293b; }
+.task-shell { max-width: 720px; padding: 16px; margin: 0 auto; }
+.task-card { margin: 12px 0; }
+.task-form { display: grid; gap: 12px; }
+.task-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+h2 { font-size: 1.15rem; }
