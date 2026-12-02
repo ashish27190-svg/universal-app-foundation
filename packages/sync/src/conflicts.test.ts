@@ -13,6 +13,22 @@ function auth(): AuthService {
 }
 
 describe('HttpConflictResolver', () => {
+  it('invokes default global fetch with the owning realm as its receiver', async () => {
+    const stub = vi.spyOn(globalThis, 'fetch').mockImplementation(function (this: unknown, _input, init) {
+      if (this !== globalThis) throw new TypeError('Illegal invocation');
+      expect(init?.headers).toMatchObject({ Authorization: 'Bearer token' });
+      expect(JSON.parse(String(init?.body))).toEqual({ conflictId: 'conflict-1', choice: 'keep_server' });
+      return Promise.resolve(Response.json({ status: 'resolved' }));
+    });
+    try {
+      const resolver = new HttpConflictResolver({ endpoint: 'https://example.test/resolve', auth: auth() });
+      await resolver.resolve('conflict-1', 'keep_server');
+      expect(stub).toHaveBeenCalledOnce();
+    } finally {
+      stub.mockRestore();
+    }
+  });
+
   it('sends explicit user choice with auth', async () => {
     const fetchImpl = vi.fn(async (_url: string, init?: RequestInit) => {
       expect(init?.headers).toMatchObject({ Authorization: 'Bearer token' });

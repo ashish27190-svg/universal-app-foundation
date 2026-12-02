@@ -105,7 +105,8 @@ export class HttpConflictResolver {
   private readonly fetchImpl: typeof fetch;
 
   constructor(private readonly options: HttpConflictResolverOptions) {
-    this.fetchImpl = options.fetchImpl ?? fetch;
+    // Call native browser fetch through its owning realm, not the resolver instance.
+    this.fetchImpl = options.fetchImpl ?? ((input, init) => globalThis.fetch(input, init));
   }
 
   async resolve(conflictId: string, choice: ConflictResolutionChoice, reviewedRevision?: Revision | null): Promise<void> {
