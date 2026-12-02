@@ -23,7 +23,7 @@ if (existsSync(destination) || lock.split('\n').includes(importer)) {
 const start = lock.indexOf(marker);
 if (start < 0 || lock.indexOf(marker, start + marker.length) >= 0) throw new Error('Missing or duplicate template importer.');
 const rest = lock.slice(start + marker.length);
-const next = /\n  (?:apps\/|domains\/|packages\/)[^\n]+:\n/.exec(rest);
+const next = /\n {2}(?:apps\/|domains\/|packages\/)[^\n]+:\n/.exec(rest);
 if (!next) throw new Error('Unexpected lockfile importer layout. No files written.');
 const end = start + marker.length + next.index;
 const block = lock.slice(start, end);
