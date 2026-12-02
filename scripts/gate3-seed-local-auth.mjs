@@ -49,7 +49,10 @@ async function create(label) {
 }
 const first = await create('a');
 const second = await create('b');
-if (first.id === second.id) throw new Error('Synthetic user IDs must be distinct.');
+const conflict = await create('conflict');
+if (new Set([first.id, second.id, conflict.id]).size !== 3) throw new Error('Synthetic user IDs must be distinct.');
+// Mask ephemeral test passwords before adding them to the CI environment.
+for (const account of [first, second, conflict]) console.log('::add-mask::' + account.password);
 for (const [key, value] of Object.entries({
   VITE_UAF_ENVIRONMENT: 'development',
   VITE_SUPABASE_URL: url.toString().replace(/\/$/, ''),
@@ -59,10 +62,13 @@ for (const [key, value] of Object.entries({
   E2E_PASSWORD: first.password,
   E2E_SECOND_EMAIL: second.email,
   E2E_SECOND_PASSWORD: second.password,
+  UAF_LOCAL_CONFLICT_ISOLATION: '1',
+  E2E_CONFLICT_EMAIL: conflict.email,
+  E2E_CONFLICT_PASSWORD: conflict.password,
   UAF_LOCAL_FIRST_USER_ID: first.id,
   UAF_LOCAL_SECOND_USER_ID: second.id,
 })) {
   if (value.includes('\n') || value.includes('\r')) throw new Error('Unsafe synthetic environment value.');
   appendFileSync(process.env.GITHUB_ENV, key + '=' + value + '\n');
 }
-console.log('PASS: 2 unique synthetic local Supabase Auth accounts created, without contacting hosted services.');
+console.log('PASS: 3 unique synthetic local Supabase Auth accounts created (including isolated conflict account), without contacting hosted services.');
