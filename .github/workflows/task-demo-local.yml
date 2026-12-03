@@ -1,0 +1,68 @@
+name: Task Desk Local Reuse Proof
+
+on:
+  pull_request:
+    paths:
+      - 'apps/task-demo/**'
+      - 'packages/**'
+      - 'pnpm-lock.yaml'
+      - '.github/workflows/task-demo-local.yml'
+      - 'scripts/create-uaf-app.mjs'
+      - 'docs/operations/APP-STARTER.md'
+permissions:
+  contents: read
+jobs:
+  local-reuse:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - run: corepack enable && corepack prepare pnpm@10.15.1 --activate
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec turbo build --filter=@uaf/task-demo
+      - run: pnpm --filter @uaf/task-demo test
+      - run: pnpm --filter @uaf/task-demo exec playwright install --with-deps chromium
+      - name: Run local-only browser lifecycle
+        run: |
+          pnpm --filter @uaf/task-demo exec vite preview --host 127.0.0.1 --port 4180 --strictPort >/tmp/uaf-task-preview.log 2>&1 &
+          for attempt in $(seq 1 30); do
+            if curl --fail --silent --output /dev/null http://127.0.0.1:4180/; then break; fi
+            sleep 1
+          done
+          curl --fail --silent --output /dev/null http://127.0.0.1:4180/
+          pnpm --filter @uaf/task-demo test:browser
+
+  generated-starter:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - run: corepack enable && corepack prepare pnpm@10.15.1 --activate
+      - name: Generate fresh sample without overwriting existing apps
+        run: |
+          if node scripts/create-uaf-app.mjs ../escape "Invalid"; then exit 1; fi
+          if node scripts/create-uaf-app.mjs task-demo "Existing"; then exit 1; fi
+          node scripts/create-uaf-app.mjs starter-proof "Starter Proof"
+          if node scripts/create-uaf-app.mjs starter-proof "Duplicate"; then exit 1; fi
+          git diff --exit-code -- packages domains infrastructure apps/reference-app
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec turbo build --filter=@uaf/starter-proof
+      - run: pnpm --filter @uaf/starter-proof test
+      - run: pnpm --filter @uaf/starter-proof exec playwright install --with-deps chromium
+      - name: Run generated app in real local browser
+        run: |
+          pnpm --filter @uaf/starter-proof exec vite preview --host 127.0.0.1 --port 4180 --strictPort >/tmp/uaf-starter-preview.log 2>&1 &
+          for attempt in $(seq 1 30); do
+            if curl --fail --silent --output /dev/null http://127.0.0.1:4180/; then break; fi
+            sleep 1
+          done
+          curl --fail --silent --output /dev/null http://127.0.0.1:4180/
+          pnpm --filter @uaf/starter-proof test:browser
